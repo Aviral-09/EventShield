@@ -1,0 +1,36 @@
+server:
+  port: ${EVENTSHIELD_PORT:8080}
+  address: ${BIND_ADDRESS:127.0.0.1}
+spring:
+  application.name: eventshield
+  datasource:
+    url: ${EVENTSHIELD_DB_URL:jdbc:postgresql://localhost:5432/eventshield}
+    username: ${DB_USER:eventshield}
+    password: ${DB_PASSWORD:local-dev-password}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+management:
+  endpoints.web.exposure.include: health,metrics
+  endpoint.health.probes.enabled: true
+shield:
+  demo-enabled: ${DEMO_ENABLED:true}
+  producer-key: ${PRODUCER_KEY:local-producer-key-a}
+  producer-b-key: ${PRODUCER_B_KEY:local-producer-key-b}
+  admin-password: ${ADMIN_PASSWORD:local-admin-password}
+  viewer-password: ${VIEWER_PASSWORD:local-viewer-password}
+  admin-b-password: ${ADMIN_B_PASSWORD:local-admin-b-password}
+  receiver-url: ${RECEIVER_URL:http://localhost:8081/webhooks}
+  signing-secret: ${SIGNING_SECRET:local-demo-signing-secret-change-me}
+  worker-enabled: ${WORKER_ENABLED:true}
+  poll-ms: ${POLL_MS:1000}
+  pool-size: ${POOL_SIZE:4}
+  max-attempts: ${MAX_ATTEMPTS:5}
+  base-delay-ms: ${BASE_DELAY_MS:2000}
+  max-delay-ms: ${MAX_DELAY_MS:60000}
+  http-timeout-ms: ${HTTP_TIMEOUT_MS:5000}
+  lease-ms: ${LEASE_MS:30000}

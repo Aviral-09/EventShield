@@ -1,0 +1,17 @@
+server:
+  port: ${RECEIVER_PORT:8081}
+  address: ${BIND_ADDRESS:127.0.0.1}
+spring:
+  application.name: demo-receiver
+  datasource:
+    url: ${RECEIVER_DB_URL:jdbc:postgresql://localhost:5432/eventreceiver}
+    username: ${DB_USER:eventshield}
+    password: ${DB_PASSWORD:local-dev-password}
+  flyway:
+    locations: classpath:db/receiver
+management:
+  endpoints.web.exposure.include: health
+receiver:
+  signing-secret: ${SIGNING_SECRET:local-demo-signing-secret-change-me}
+  control-password: ${RECEIVER_CONTROL_PASSWORD:local-receiver-password}
+  timeout-ms: ${RECEIVER_TIMEOUT_MS:7000}

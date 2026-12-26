@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>EventShield | Webhook reliability</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="#" aria-label="EventShield">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 27 7v9c0 6-5 10-11 13C10 26 5 22 5 16V7Z"/><path d="m10 16 4 4 8-9"/></svg>
+            <span>Event<span class="accent">Shield</span></span>
+        </a>
+        <span class="environment"><i></i> Local workspace</span>
+        <div id="accountBar" class="account-bar" hidden>
+            <span id="accountName"></span>
+            <button id="logout" class="secondary small">Sign out</button>
+        </div>
+    </header>
+
+    <main id="authView" class="auth-layout">
+        <section class="auth-hero">
+            <p class="eyebrow"><span class="dot"></span> WEBHOOK DELIVERY INFRASTRUCTURE</p>
+            <h1>Every event,<br><span>accounted for.</span></h1>
+            <p>Keep important messages moving, even when downstream services fail.</p>
+            <div class="hero-flow">
+                <div><span>01</span> Ingest <small>Persist safely</small></div>
+                <span class="flow-arrow">→</span>
+                <div><span>02</span> Deliver <small>Retry failures</small></div>
+                <span class="flow-arrow">→</span>
+                <div><span>03</span> Recover <small>Replay &amp; audit</small></div>
+            </div>
+            <div class="hero-footer"><span>◆</span> Durable storage <span>◆</span> Isolated workspaces <span>◆</span> Signed delivery</div>
+        </section>
+        <section class="auth-card">
+            <div class="tab-switch" aria-label="Authentication">
+                <button id="loginTab" class="active" type="button">Sign in</button>
+                <button id="registerTab" type="button">Create account</button>
+            </div>
+            <form id="loginForm">
+                <h2>Welcome back</h2>
+                <p>Sign in to your delivery workspace.</p>
+                <label>Username <input id="user" required autocomplete="username" placeholder="your username"></label>
+                <label>Password <input id="pass" type="password" required autocomplete="current-password" placeholder="Your password"></label>
+                <button class="primary" type="submit">Sign in <span>→</span></button>
+                <p class="hint">Local demo account: <code>operator</code>. Personal users can create a new account.</p>
+            </form>
+            <form id="registerForm" hidden>
+                <h2>Create your workspace</h2>
+                <p>Your events, destinations and API key will be isolated from other accounts.</p>
+                <label>Workspace name <input id="workspace" required maxlength="100" placeholder="e.g. Aviral Labs"></label>
+                <label>Username <input id="newUser" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" autocomplete="username" placeholder="e.g. aviral"></label>
+                <label>Password <input id="newPass" required type="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"></label>
+                <label>Confirm password <input id="confirmPass" required type="password" autocomplete="new-password" placeholder="Repeat your password"></label>
+                <button class="primary" type="submit">Create workspace <span>→</span></button>
+            </form>
+            <p id="authNotice" role="status" class="notice" aria-live="polite"></p>
+        </section>
+    </main>
+
+    <div id="appView" class="app-layout" hidden>
+        <aside class="sidebar">
+            <div class="workspace-label"><span class="workspace-icon">W</span><div><small>WORKSPACE</small><strong id="workspaceName"></strong></div></div>
+            <nav aria-label="Workspace navigation">
+                <a href="#overview">◉ &nbsp; Overview</a>
+                <a href="#timeline">▤ &nbsp; Event timeline</a>
+                <a href="#test">➤ &nbsp; Send test event</a>
+                <a href="#settings">⚙ &nbsp; Workspace settings</a>
+            </nav>
+            <div class="sidebar-bottom"><span class="dot"></span> Reliable delivery<br><small>Spring Boot · PostgreSQL</small></div>
+        </aside>
+
+        <main class="dashboard">
+            <section class="overview" id="overview">
+                <div><p class="eyebrow">DELIVERY CONTROL CENTER</p><h1>Your event overview</h1><p>Monitor delivery, investigate failures and recover events in your workspace.</p></div>
+                <button id="refresh" class="secondary">↻ Refresh</button>
+            </section>
+            <p id="notice" class="notice" role="status" aria-live="polite"></p>
+            <section class="stats" id="stats" aria-label="Delivery summary">
+                <article><span class="metric-icon all">◎</span><span>Accepted events</span><strong>—</strong></article>
+                <article><span class="metric-icon good">✓</span><span>Delivered</span><strong>—</strong></article>
+                <article><span class="metric-icon pending">↻</span><span>Awaiting / retrying</span><strong>—</strong></article>
+                <article><span class="metric-icon bad">!</span><span>Dead deliveries</span><strong>—</strong></article>
+            </section>
+            <section class="panel" id="timeline">
+                <div class="panel-head"><div><h2>Event timeline</h2><p>Every accepted event and its delivery status.</p></div>
+                    <label class="filter">Status <select id="status"><option value="">All statuses</option><option>DELIVERED</option><option>RETRY_WAIT</option><option>PENDING</option><option>IN_FLIGHT</option><option>DEAD</option><option>NO_ROUTE</option></select></label>
+                </div>
+                <div class="scroll"><table><thead><tr><th>Event ID</th><th>Type</th><th>Status</th><th>Received</th><th>Routes</th></tr></thead><tbody id="events"></tbody></table></div>
+                <div class="pagination"><button id="prev" class="secondary small">Previous</button><span id="page">Page 1</span><button id="next" class="secondary small">Next</button></div>
+            </section>
+            <section class="panel detail-panel" id="detail">
+                <h2>Delivery details</h2><p>Select an event above to view its delivery attempts and payload.</p>
+            </section>
+            <div class="bottom-grid">
+                <section class="panel" id="test">
+                    <h2>Send a test event</h2><p>Send a fictional payment confirmation. No money is moved.</p>
+                    <form id="send">
+                        <label>Producer API key <input type="password" id="key" placeholder="Paste your workspace API key" required autocomplete="off"></label>
+                        <label>Event ID <input id="eventId" required></label>
+                        <button class="primary" type="submit">Send event <span>→</span></button>
+                    </form>
+                    <p class="notice" id="sendResult" role="status"></p>
+                </section>
+                <section class="panel" id="settings">
+                    <h2>Workspace settings</h2><p id="workspaceInfo"></p>
+                    <div id="keyBox" class="key-box" hidden>
+                        <strong>Save this key now</strong><p>It is shown only after creation or rotation.</p>
+                        <code id="newKey"></code><button id="copyKey" class="secondary small" type="button">Copy API key</button>
+                    </div>
+                    <button id="rotateKey" class="secondary" type="button">Rotate producer key</button>
+                    <p id="keyNotice" role="status" class="notice"></p>
+                    <h3>Destinations</h3>
+                    <div id="destinations"><p>Loading configured routes…</p></div>
+                </section>
+            </div>
+            <footer>EventShield · Durable at-least-once delivery · Local portfolio edition</footer>
+        </main>
+    </div>
+    <script src="/app.js"></script>
+</body>
+</html>

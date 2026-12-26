@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: eventshield
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-dev-password}
+      POSTGRES_DB: eventshield
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/10-receiver.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventshield -d eventshield"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  demo-receiver:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: demo-receiver
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      RECEIVER_DB_URL: jdbc:postgresql://postgres:5432/eventreceiver
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-password}
+      SIGNING_SECRET: ${SIGNING_SECRET:-local-demo-signing-secret-change-me}
+      RECEIVER_CONTROL_PASSWORD: ${RECEIVER_CONTROL_PASSWORD:-local-receiver-password}
+    ports: ["127.0.0.1:18081:8081"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  eventshield-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: eventshield-service
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      EVENTSHIELD_DB_URL: jdbc:postgresql://postgres:5432/eventshield
+      DB_PASSWORD: ${DB_PASSWORD:-local-dev-password}
+      RECEIVER_URL: http://demo-receiver:8081/webhooks
+      SIGNING_SECRET: ${SIGNING_SECRET:-local-demo-signing-secret-change-me}
+      DEMO_ENABLED: ${DEMO_ENABLED:-true}
+      PRODUCER_KEY: ${PRODUCER_KEY:-local-producer-key-a}
+      PRODUCER_B_KEY: ${PRODUCER_B_KEY:-local-producer-key-b}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-admin-password}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:-local-viewer-password}
+      ADMIN_B_PASSWORD: ${ADMIN_B_PASSWORD:-local-admin-b-password}
+    ports: ["127.0.0.1:18080:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      demo-receiver:
+        condition: service_started
+volumes:
+  pgdata:

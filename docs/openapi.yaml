@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: EventShield API
+  version: 1.1.0
+  description: Durable webhook ingress, operator control and delivery auditing for the local demonstration.
+servers:
+  - url: http://127.0.0.1:18080
+components:
+  securitySchemes:
+    producerKey:
+      type: http
+      scheme: bearer
+    workspaceSession:
+      type: http
+      scheme: bearer
+    operatorBasic:
+      type: http
+      scheme: basic
+  schemas:
+    Event:
+      type: object
+      required: [eventId, type, occurredAt, data]
+      properties:
+        eventId: {type: string, maxLength: 128, example: evt_001}
+        type: {type: string, maxLength: 128, example: payment.succeeded}
+        occurredAt: {type: string, format: date-time}
+        data: {type: object, additionalProperties: true}
+    Accepted:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        externalEventId: {type: string}
+        routeCount: {type: integer}
+        duplicate: {type: boolean}
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+paths:
+  /api/v1/auth/register:
+    post:
+      summary: Create personal workspace and administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, workspaceName]
+              properties:
+                username: {type: string, minLength: 3, maxLength: 40}
+                password: {type: string, minLength: 10, format: password}
+                workspaceName: {type: string, maxLength: 100}
+      responses:
+        '201': {description: Workspace profile, session token, expiry and one-time producer key}
+        '400': {description: Invalid registration fields}
+        '409': {description: Username already exists}
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate a workspace account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200': {description: Workspace profile and new expiring session token}
+        '401': {description: Invalid credentials}
+  /api/v1/auth/me:
+    get:
+      security: [{workspaceSession: []}]
+      responses:
+        '200': {description: Current workspace profile}
+        '401': {description: Invalid or expired session}
+  /api/v1/auth/logout:
+    post:
+      security: [{workspaceSession: []}]
+      responses:
+        '204': {description: Session revoked}
+        '401': {description: Invalid or expired session}
+  /api/v1/auth/producer-key:
+    post:
+      security: [{workspaceSession: []}]
+      responses:
+        '200': {description: New producer key, displayed only once}
+        '400': {description: Demo keys cannot be rotated here}
+        '403': {description: Admin role required}
+  /api/v1/events:
+    post:
+      summary: Durably accept an event
+      security: [{producerKey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Event'}
+      responses:
+        '202':
+          description: New event committed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Accepted'}
+        '200':
+          description: Identical existing event
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Accepted'}
+        '400': {description: Invalid input}
+        '401': {description: Invalid API key}
+        '409': {description: Conflicting event ID}
+        '413': {description: Body exceeds 64 KiB}
+        '503': {description: Durable acceptance unavailable}
+  /api/v1/admin/events:
+    get:
+      summary: List owner-scoped event summaries
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [PENDING, IN_FLIGHT, RETRY_WAIT, DELIVERED, DEAD, NO_ROUTE]}}
+        - {name: type, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+        - {name: size, in: query, schema: {type: integer, default: 30, maximum: 100}}
+      responses:
+        '200': {description: Paginated items}
+        '400': {description: Invalid filter or page}
+        '401': {description: Unauthorized}
+  /api/v1/admin/events/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      responses:
+        '200': {description: Event and deliveries}
+        '404': {description: Event not found for owner}
+  /api/v1/admin/deliveries/{id}/attempts:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      responses:
+        '200': {description: Attempts ordered by attempt number}
+        '404': {description: Delivery not found for owner}
+  /api/v1/admin/deliveries/{id}/replay:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    post:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, maxLength: 500}
+      responses:
+        '202': {description: Dead delivery scheduled for replay}
+        '403': {description: Admin role required}
+        '404': {description: Delivery not found for owner}
+        '409': {description: Delivery is not DEAD}
+  /api/v1/admin/destinations:
+    get:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      responses:
+        '200': {description: Configured owner-scoped destinations}
+    post:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, name]
+              properties:
+                url: {type: string, example: 'http://demo-receiver:8081/webhooks'}
+                name: {type: string}
+                eventType: {type: string, default: '*'}
+      responses:
+        '201': {description: Destination created}
+        '400': {description: Invalid or non-allowlisted destination}
+        '403': {description: Admin role required}
+  /api/v1/admin/destinations/{id}:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    patch:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200': {description: Updated enabled flag for future routes}
+        '403': {description: Admin role required}
+        '404': {description: Destination not found for owner}
+  /api/v1/admin/summary:
+    get:
+      security: [{workspaceSession: []}, {operatorBasic: []}]
+      responses:
+        '200': {description: Event count, delivery count by status, oldest due seconds}
