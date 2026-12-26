@@ -27,19 +27,22 @@ public class ReceiverSecurity {
                         .build());
     }
 
-    @Bean
-    SecurityFilterChain chain(HttpSecurity http) throws Exception {
-        return http.csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(
-                        r ->
-                                r.requestMatchers("/webhooks", "/actuator/health")
-                                        .permitAll()
-                                        .requestMatchers("/demo/**")
-                                        .hasRole("ADMIN")
-                                        .anyRequest()
-                                        .denyAll())
-                .httpBasic(b -> {})
-                .build();
-    }
+   @Bean
+SecurityFilterChain chain(HttpSecurity http,
+        @Value("${RECEIVER_DEMO_CONTROLS_ENABLED:true}") boolean demoControlsEnabled)
+        throws Exception {
+    return http.csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(r -> {
+                r.requestMatchers("/webhooks", "/actuator/health").permitAll();
+                if (demoControlsEnabled) {
+                    r.requestMatchers("/demo/**").hasRole("ADMIN");
+                } else {
+                    r.requestMatchers("/demo/**").denyAll();
+                }
+                r.anyRequest().denyAll();
+            })
+            .httpBasic(b -> {})
+            .build();
+}
 }
