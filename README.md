@@ -1,7 +1,13 @@
 # EventShield
 **Reliable webhook delivery and recovery platform** | Java 21 · Spring Boot · PostgreSQL
 
-A payment-confirmation callback can be lost when the receiving server is unavailable. EventShield persists accepted events before delivering them, retries transient failures, records attempts, and supports audited replay. A separate receiver demonstrates transactionally idempotent business processing. All example payments are fictional; this is not a payments processor.
+When a receiving service is temporarily unavailable, an event such as an order-shipped notification, account update, or payment confirmation may fail to reach its destination. EventShield safely stores accepted events before delivering them, retries temporary failures, records each attempt, and supports audited replay. A separate demo receiver demonstrates idempotent processing, so repeated delivery attempts do not repeat the business effect. EventShield is a general-purpose webhook reliability platform, not a payment processor.
+
+## Hosted demo
+
+[Open EventShield on Render](https://eventshield-app.onrender.com/). Create a personal workspace, then use its producer API key to send a synthetic test event and inspect delivery history. The hosted demo uses a configured receiver; failure simulation and the built-in local demo accounts are disabled there. Free hosting may take a minute or more to wake up. Use fictional data only.
+
+The local Docker setup below also supports demonstrating receiver outages and recovery.
 
 ## Run locally (Windows or Linux/macOS)
 
@@ -40,21 +46,21 @@ On Windows PowerShell you can also use `scripts/demo.ps1` (after Compose starts)
 
 Stop safely with `docker compose down` (named volume remains). **Do not** add `-v` unless explicitly intending to erase project data.
 
-## Personal workspaces (new)
+## Personal workspaces
 
 1. Open the dashboard and choose **Create account**.
 2. Enter a workspace name, unique username and password (at least 10 characters). The application stores only a BCrypt password hash.
 3. Save the unique producer API key displayed after registration. It is stored as a hash and cannot be revealed again. Use it in the dashboard test-event form or a producer HTTP client.
 4. Sign out and sign back in with your username and password. Your events and routes belong to your workspace. If you forget the producer key, rotate it in Workspace Settings; the old key stops working.
 
-The existing demo accounts remain for local testing. Set `DEMO_ENABLED=false` in the environment to disable their authentication and producer keys (existing records remain). Restart with `docker compose up --build -d`. No database volume deletion is needed. The new V2 Flyway migration creates the account/session tables without changing the existing V1 migration.
+The existing demo accounts remain for local testing only. Set `DEMO_ENABLED=false` in the environment to disable their authentication and producer keys (existing records remain). Restart with `docker compose up --build -d`. No database volume deletion is needed. The new V2 Flyway migration creates the account/session tables without changing the existing V1 migration.
 
 See [Personal authentication and workspaces](docs/WORKSPACES.md) for API examples, security design and public-deployment requirements.
 
 ## Build and test without Docker
 Install **JDK 21** (not merely JRE); Maven Wrapper bootstraps Maven. The integration test starts real PostgreSQL via Zonky Embedded Postgres, in a temporary private cluster and two databases. It requires a supported OS/architecture and a non-root user; no externally running DB is necessary.
 ```bash
-./mvnw clean verify
+bash ./mvnw clean verify
 # Windows PowerShell:
 .\mvnw.cmd clean verify
 ```
@@ -104,8 +110,8 @@ See [API contract](docs/openapi.yaml) and [implementation notes](docs/architectu
 6. Why not Kafka initially? PostgreSQL is already the source of truth; a single durable queue avoids infrastructure and dual-write complexity. Add transactional outbox and Kafka only for justified independent scaling.
 7. How would you scale? Multiple workers using SKIP LOCKED, bounded concurrency, per-destination limits, rate limiting, metrics, broker when necessary.
 
-## Production extensions (not implemented; not required for the local MVP)
-Public multi-tenant destination registration would require robust SSRF defenses, TLS, tenant/user provisioning, secret rotation, egress policy, per-destination throttling and retention. Here outbound requests are restricted to a single exact operator-configured receiver URL; personal users use expiring bearer sessions, while the explicitly enabled local demo accounts also support Basic auth. All demo transport is local. Redis, Kafka, JWT/OIDC, Prometheus/Grafana and source reconciliation are optional later phases, not keywords added for their own sake. No external payments or cloud deployment.
+## Production extensions (not implemented in this demo)
+Public multi-tenant destination registration would require robust SSRF defenses, TLS, tenant/user provisioning, secret rotation, egress policy, per-destination throttling and retention. Here outbound requests are restricted to a single exact operator-configured receiver URL; personal users use expiring bearer sessions, while the explicitly enabled local demo accounts also support Basic auth. The local setup uses localhost and Docker networking. The hosted portfolio demo uses two Spring Boot services and PostgreSQL on Render. Redis, Kafka, JWT/OIDC, Prometheus/Grafana and source reconciliation are optional later phases. No real payments are processed or production traffic claimed.
 
 Do not claim real production traffic or invented throughput on a résumé. Explain the project and practice the demo yourself.
 
